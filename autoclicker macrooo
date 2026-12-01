@@ -1,0 +1,730 @@
+--// Auto Click Macro v2 (mobile friendly)
+--// Circles click in order: 1 -> delay -> 2 -> delay -> 3 ... then back to 1 (if Loop is on)
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local GuiService = game:GetService("GuiService")
+local VIM = game:GetService("VirtualInputManager")
+
+local player = Players.LocalPlayer
+
+-- click position fine-tuning (pixels)
+local OFFSET_X = 35
+local OFFSET_Y = 0
+local MAX_CIRCLES = 10
+
+-- pick a safe parent
+local function getParent()
+	local ok, ui = pcall(function() return gethui and gethui() end)
+	if ok and ui then return ui end
+	local ok2 = pcall(function() return CoreGui.Name end)
+	if ok2 then return CoreGui end
+	return player:WaitForChild("PlayerGui")
+end
+
+local parent = getParent()
+if parent:FindFirstChild("AutoClickMacro") then
+	parent.AutoClickMacro:Destroy()
+end
+
+-- colors
+local BG = Color3.fromRGB(20, 22, 30)
+local BG2 = Color3.fromRGB(30, 33, 45)
+local OFFBTN = Color3.fromRGB(60, 64, 85)
+local ACCENT = Color3.fromRGB(99, 102, 241)
+local GREEN = Color3.fromRGB(34, 197, 94)
+local RED = Color3.fromRGB(239, 68, 68)
+local YELLOW = Color3.fromRGB(250, 204, 21)
+local TEXT = Color3.fromRGB(240, 242, 250)
+local MUTED = Color3.fromRGB(150, 155, 175)
+local WHITE = Color3.new(1, 1, 1)
+
+local function tween(obj, props, t)
+	TweenService:Create(obj, TweenInfo.new(t or 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+end
+
+local function corner(obj, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = obj
+	return c
+end
+
+local function stroke(obj, color, thick, trans)
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = thick or 1
+	s.Transparency = trans or 0
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = obj
+	return s
+end
+
+-- returns a function that disconnects the drag listeners
+local function makeDraggable(handle, target, canDrag)
+	local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
+	local c1 = handle.InputBegan:Connect(function(input)
+		if canDrag and not canDrag() then return end
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = true
+			dragInput = input
+			dragStart = input.Position
+			startPos = target.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+	local c2 = UIS.InputChanged:Connect(function(input)
+		if dragging and (input == dragInput or input.UserInputType == Enum.UserInputType.MouseMovement) then
+			local d = input.Position - dragStart
+			target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		end
+	end)
+	return function()
+		c1:Disconnect()
+		c2:Disconnect()
+	end
+end
+
+--------------------------------------------------------------------
+-- GUI
+--------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "AutoClickMacro"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = parent
+
+local FULL_H = 340
+
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.new(0, 260, 0, FULL_H)
+main.Position = UDim2.new(0.5, -130, 0.1, 0)
+main.BackgroundColor3 = BG
+main.BorderSizePixel = 0
+main.ClipsDescendants = true
+main.Parent = gui
+corner(main, 14)
+stroke(main, ACCENT, 1.5, 0.4)
+
+-- title bar
+local title = Instance.new("Frame")
+title.Size = UDim2.new(1, 0, 0, 38)
+title.BackgroundColor3 = BG2
+title.BorderSizePixel = 0
+title.ZIndex = 2
+title.Parent = main
+
+local titleText = Instance.new("TextLabel")
+titleText.BackgroundTransparency = 1
+titleText.Position = UDim2.new(0, 14, 0, 0)
+titleText.Size = UDim2.new(1, -90, 1, 0)
+titleText.Font = Enum.Font.GothamBold
+titleText.Text = "⚡ Auto Click Macro"
+titleText.TextColor3 = TEXT
+titleText.TextSize = 15
+titleText.TextXAlignment = Enum.TextXAlignment.Left
+titleText.ZIndex = 2
+titleText.Parent = title
+
+local function titleBtn(txt, xOff, color)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 26, 0, 26)
+	b.Position = UDim2.new(1, xOff, 0.5, -13)
+	b.BackgroundColor3 = color
+	b.Text = txt
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 14
+	b.TextColor3 = WHITE
+	b.AutoButtonColor = true
+	b.ZIndex = 3
+	b.Parent = title
+	corner(b, 8)
+	return b
+end
+
+local minBtn = titleBtn("–", -64, OFFBTN)
+local closeBtn = titleBtn("✕", -34, RED)
+
+makeDraggable(title, main)
+
+-- scrollable body
+local body = Instance.new("ScrollingFrame")
+body.Name = "Body"
+body.Position = UDim2.new(0, 0, 0, 38)
+body.Size = UDim2.new(1, 0, 1, -38)
+body.BackgroundTransparency = 1
+body.BorderSizePixel = 0
+body.CanvasSize = UDim2.new(0, 0, 0, 0)
+body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+body.ScrollingDirection = Enum.ScrollingDirection.Y
+body.ScrollBarThickness = 4
+body.ScrollBarImageColor3 = ACCENT
+body.Parent = main
+
+local pad = Instance.new("UIPadding")
+pad.PaddingTop = UDim.new(0, 8)
+pad.PaddingBottom = UDim.new(0, 12)
+pad.PaddingLeft = UDim.new(0, 12)
+pad.PaddingRight = UDim.new(0, 14)
+pad.Parent = body
+
+local list = Instance.new("UIListLayout")
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Padding = UDim.new(0, 8)
+list.Parent = body
+
+-- hint
+local hint = Instance.new("TextLabel")
+hint.LayoutOrder = 1
+hint.BackgroundTransparency = 1
+hint.Size = UDim2.new(1, 0, 0, 30)
+hint.Font = Enum.Font.Gotham
+hint.Text = "Delay (seconds) after a circle clicks, before the next circle clicks"
+hint.TextColor3 = MUTED
+hint.TextSize = 11
+hint.TextWrapped = true
+hint.TextXAlignment = Enum.TextXAlignment.Left
+hint.TextYAlignment = Enum.TextYAlignment.Top
+hint.Parent = body
+
+local function bindBox(box)
+	local bs = stroke(box, ACCENT, 1.2, 0.6)
+	box.Focused:Connect(function() tween(bs, {Transparency = 0}) end)
+	box.FocusLost:Connect(function()
+		tween(bs, {Transparency = 0.6})
+		local cleaned = box.Text:gsub("[^%d%.]", "")
+		local n = tonumber(cleaned)
+		if not n or n < 0 then n = 1 end
+		box.Text = tostring(n)
+	end)
+end
+
+--------------------------------------------------------------------
+-- Controls (+, -, lock)
+--------------------------------------------------------------------
+local ctrlRow = Instance.new("Frame")
+ctrlRow.LayoutOrder = 100
+ctrlRow.BackgroundTransparency = 1
+ctrlRow.Size = UDim2.new(1, 0, 0, 38)
+ctrlRow.Parent = body
+
+local ctrlLayout = Instance.new("UIListLayout")
+ctrlLayout.FillDirection = Enum.FillDirection.Horizontal
+ctrlLayout.Padding = UDim.new(0, 8)
+ctrlLayout.SortOrder = Enum.SortOrder.LayoutOrder
+ctrlLayout.Parent = ctrlRow
+
+local function ctrlBtn(order, txt, color, textColor)
+	local b = Instance.new("TextButton")
+	b.LayoutOrder = order
+	b.Size = UDim2.new(1 / 3, -6, 1, 0)
+	b.BackgroundColor3 = color
+	b.Font = Enum.Font.GothamBold
+	b.Text = txt
+	b.TextColor3 = textColor or WHITE
+	b.TextSize = 18
+	b.AutoButtonColor = true
+	b.Parent = ctrlRow
+	corner(b, 10)
+	return b
+end
+
+local addBtn = ctrlBtn(1, "+", YELLOW, Color3.fromRGB(30, 30, 30))
+local subBtn = ctrlBtn(2, "-", RED)
+local lockBtn = ctrlBtn(3, "🔓 Lock", OFFBTN)
+lockBtn.TextSize = 12
+
+--------------------------------------------------------------------
+-- Loop row
+--------------------------------------------------------------------
+local loopRow = Instance.new("Frame")
+loopRow.LayoutOrder = 101
+loopRow.Size = UDim2.new(1, 0, 0, 34)
+loopRow.BackgroundColor3 = BG2
+loopRow.Parent = body
+corner(loopRow, 10)
+
+local loopLabel = Instance.new("TextLabel")
+loopLabel.BackgroundTransparency = 1
+loopLabel.Position = UDim2.new(0, 12, 0, 0)
+loopLabel.Size = UDim2.new(0.6, 0, 1, 0)
+loopLabel.Font = Enum.Font.GothamMedium
+loopLabel.Text = "🔁 Loop"
+loopLabel.TextColor3 = TEXT
+loopLabel.TextSize = 14
+loopLabel.TextXAlignment = Enum.TextXAlignment.Left
+loopLabel.Parent = loopRow
+
+local loopBtn = Instance.new("TextButton")
+loopBtn.Name = "LoopButton"
+loopBtn.Size = UDim2.new(0, 50, 0, 24)
+loopBtn.Position = UDim2.new(1, -62, 0.5, -12)
+loopBtn.BackgroundColor3 = OFFBTN
+loopBtn.Text = ""
+loopBtn.AutoButtonColor = false
+loopBtn.Parent = loopRow
+corner(loopBtn, 12)
+
+local knob = Instance.new("Frame")
+knob.Size = UDim2.new(0, 18, 0, 18)
+knob.Position = UDim2.new(0, 3, 0.5, -9)
+knob.BackgroundColor3 = WHITE
+knob.Parent = loopBtn
+corner(knob, 9)
+
+local loopOn = false
+local function setLoop(v)
+	loopOn = v
+	tween(loopBtn, {BackgroundColor3 = v and GREEN or OFFBTN})
+	tween(knob, {Position = v and UDim2.new(1, -21, 0.5, -9) or UDim2.new(0, 3, 0.5, -9)})
+end
+loopBtn.MouseButton1Click:Connect(function() setLoop(not loopOn) end)
+
+--------------------------------------------------------------------
+-- Start / Stop + status + click counter
+--------------------------------------------------------------------
+local startBtn = Instance.new("TextButton")
+startBtn.LayoutOrder = 102
+startBtn.Size = UDim2.new(1, 0, 0, 44)
+startBtn.BackgroundColor3 = GREEN
+startBtn.Font = Enum.Font.GothamBold
+startBtn.Text = "▶  START"
+startBtn.TextColor3 = WHITE
+startBtn.TextSize = 16
+startBtn.AutoButtonColor = true
+startBtn.Parent = body
+corner(startBtn, 12)
+
+local statusRow = Instance.new("Frame")
+statusRow.LayoutOrder = 103
+statusRow.BackgroundTransparency = 1
+statusRow.Size = UDim2.new(1, 0, 0, 18)
+statusRow.Parent = body
+
+local status = Instance.new("TextLabel")
+status.BackgroundTransparency = 1
+status.Size = UDim2.new(0.62, 0, 1, 0)
+status.Font = Enum.Font.Gotham
+status.Text = "Idle"
+status.TextColor3 = MUTED
+status.TextSize = 11
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = statusRow
+
+local clicks = 0
+local counter = Instance.new("TextButton")
+counter.BackgroundTransparency = 1
+counter.Position = UDim2.new(0.62, 0, 0, 0)
+counter.Size = UDim2.new(0.38, 0, 1, 0)
+counter.Font = Enum.Font.GothamBold
+counter.Text = "Clicks: 0"
+counter.TextColor3 = YELLOW
+counter.TextSize = 11
+counter.TextXAlignment = Enum.TextXAlignment.Right
+counter.AutoButtonColor = false
+counter.Parent = statusRow
+
+counter.MouseButton1Click:Connect(function() -- tap to reset
+	clicks = 0
+	counter.Text = "Clicks: 0"
+end)
+
+--------------------------------------------------------------------
+-- Circles + timer rows
+--------------------------------------------------------------------
+local circles = {} -- { frame, row, box, undrag }
+local locked = false
+
+local function styleLock(frame)
+	local s = frame:FindFirstChildOfClass("UIStroke")
+	if s then
+		s.Color = locked and YELLOW or WHITE
+	end
+	frame.Active = not locked
+end
+
+local function createCircleFrame(n)
+	local c = Instance.new("Frame")
+	c.Name = "TargetCircle" .. n
+	c.Size = UDim2.new(0, 56, 0, 56)
+	if n == 1 then
+		c.Position = UDim2.new(0.5, -28, 0.6, 0)
+	else
+		local k = n - 2
+		c.Position = UDim2.new(0.2 + (k % 6) * 0.1, -28, 0.5 + math.floor(k / 6) * 0.1, -28)
+	end
+	c.BackgroundColor3 = ACCENT
+	c.BackgroundTransparency = 0.55
+	c.Parent = gui
+	corner(c, 28)
+	stroke(c, WHITE, 2, 0.3)
+
+	local num = Instance.new("TextLabel")
+	num.BackgroundTransparency = 1
+	num.Position = UDim2.new(0, 0, 0, 5)
+	num.Size = UDim2.new(1, 0, 0, 16)
+	num.Font = Enum.Font.GothamBold
+	num.Text = tostring(n)
+	num.TextColor3 = WHITE
+	num.TextSize = 14
+	num.Parent = c
+
+	local dot = Instance.new("Frame")
+	dot.Size = UDim2.new(0, 8, 0, 8)
+	dot.Position = UDim2.new(0.5, -4, 0.5, -4)
+	dot.BackgroundColor3 = WHITE
+	dot.BackgroundTransparency = 0.1
+	dot.Parent = c
+	corner(dot, 4)
+
+	styleLock(c)
+	local undrag = makeDraggable(c, c, function() return not locked end)
+	return c, undrag
+end
+
+local function createTimerRow(n)
+	local row = Instance.new("Frame")
+	row.Name = "TimerRow" .. n
+	row.LayoutOrder = 10 + n
+	row.Size = UDim2.new(1, 0, 0, 44)
+	row.BackgroundColor3 = BG2
+	row.Parent = body
+	corner(row, 10)
+
+	local lbl = Instance.new("TextLabel")
+	lbl.BackgroundTransparency = 1
+	lbl.Position = UDim2.new(0, 12, 0, 0)
+	lbl.Size = UDim2.new(0.5, 0, 1, 0)
+	lbl.Font = Enum.Font.GothamMedium
+	lbl.Text = "Circle " .. n .. " delay"
+	lbl.TextColor3 = TEXT
+	lbl.TextSize = 13
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Parent = row
+
+	local box = Instance.new("TextBox")
+	box.Position = UDim2.new(0.5, 0, 0.5, -16)
+	box.Size = UDim2.new(0.5, -10, 0, 32)
+	box.BackgroundColor3 = BG
+	box.Font = Enum.Font.GothamBold
+	box.Text = "5"
+	box.PlaceholderText = "seconds"
+	box.PlaceholderColor3 = MUTED
+	box.TextColor3 = TEXT
+	box.TextSize = 16
+	box.ClearTextOnFocus = false
+	box.Parent = row
+	corner(box, 8)
+	bindBox(box)
+
+	return row, box
+end
+
+local function addCircle()
+	local n = #circles + 1
+	if n > MAX_CIRCLES then
+		status.Text = "Max " .. MAX_CIRCLES .. " circles"
+		return
+	end
+	local frame, undrag = createCircleFrame(n)
+	local row, box = createTimerRow(n)
+	circles[n] = {frame = frame, row = row, box = box, undrag = undrag}
+end
+
+local function removeCircle()
+	if #circles <= 1 then
+		status.Text = "Circle 1 can't be removed"
+		return
+	end
+	local c = table.remove(circles)
+	c.undrag()
+	c.frame:Destroy()
+	c.row:Destroy()
+end
+
+addCircle() -- circle 1 comes with the script
+
+local function setLocked(v)
+	locked = v
+	for _, c in ipairs(circles) do
+		styleLock(c.frame)
+	end
+	lockBtn.Text = v and "🔒 Locked" or "🔓 Lock"
+	tween(lockBtn, {BackgroundColor3 = v and ACCENT or OFFBTN})
+end
+
+addBtn.MouseButton1Click:Connect(addCircle)
+subBtn.MouseButton1Click:Connect(removeCircle)
+lockBtn.MouseButton1Click:Connect(function() setLocked(not locked) end)
+
+--------------------------------------------------------------------
+-- Click logic
+--------------------------------------------------------------------
+local function doClick(c)
+	local circle = c.frame
+	local pos = circle.AbsolutePosition + circle.AbsoluteSize / 2
+	local inset = GuiService:GetGuiInset()
+	local x = pos.X + OFFSET_X
+	local y = pos.Y + inset.Y + OFFSET_Y
+
+	-- hide this circle so the click reaches what's underneath it
+	circle.Visible = false
+	task.wait(0.05)
+	pcall(function()
+		VIM:SendMouseButtonEvent(x, y, 0, true, game, 0)
+		task.wait(0.05)
+		VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
+	end)
+	task.wait(0.05)
+	circle.Visible = true
+
+	clicks += 1
+	counter.Text = "Clicks: " .. clicks
+
+	-- pulse so you can see it clicked
+	circle.BackgroundTransparency = 0.2
+	tween(circle, {BackgroundTransparency = 0.55}, 0.4)
+end
+
+local running = false
+local token = 0
+
+local function refreshButton()
+	if running then
+		startBtn.Text = "■  STOP"
+		tween(startBtn, {BackgroundColor3 = RED})
+	else
+		startBtn.Text = "▶  START"
+		tween(startBtn, {BackgroundColor3 = GREEN})
+	end
+end
+
+local function stop()
+	running = false
+	token += 1
+	status.Text = "Stopped"
+	refreshButton()
+end
+
+local function start()
+	if running then return end
+	running = true
+	token += 1
+	local my = token
+	refreshButton()
+
+	task.spawn(function()
+		local i = 1
+		while running and token == my do
+			local c = circles[i]
+			if not c then
+				i = 1
+				c = circles[1]
+			end
+
+			-- click this circle
+			status.Text = "Clicking circle " .. i
+			doClick(c)
+
+			local isLast = (i >= #circles)
+			if isLast and not loopOn then
+				status.Text = "Done"
+				break
+			end
+
+			-- delay before the next circle
+			local delay = tonumber(c.box.Text) or 1
+			local nextIndex = isLast and 1 or (i + 1)
+			local finish = tick() + delay
+			while running and token == my and tick() < finish do
+				status.Text = ("Circle %d in %ds"):format(nextIndex, math.ceil(finish - tick()))
+				task.wait(0.1)
+			end
+
+			i = nextIndex
+		end
+
+		if token == my then
+			running = false
+			refreshButton()
+		end
+	end)
+end
+
+startBtn.MouseButton1Click:Connect(function()
+	if running then stop() else start() end
+end)
+
+--------------------------------------------------------------------
+-- Save / Load (uses your executor's file functions)
+--------------------------------------------------------------------
+local HttpService = game:GetService("HttpService")
+local SAVE_FILE = "AutoClickMacro_Save.json"
+local canSave = type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function"
+
+local function udim2ToTable(u)
+	return {u.X.Scale, u.X.Offset, u.Y.Scale, u.Y.Offset}
+end
+
+local function tableToUDim2(t)
+	return UDim2.new(t[1], t[2], t[3], t[4])
+end
+
+local function saveSettings()
+	if not canSave then
+		status.Text = "Save not supported here"
+		return
+	end
+	local data = {
+		loop = loopOn,
+		locked = locked,
+		main = udim2ToTable(main.Position),
+		circles = {},
+	}
+	for _, c in ipairs(circles) do
+		table.insert(data.circles, {pos = udim2ToTable(c.frame.Position), delay = c.box.Text})
+	end
+	local ok = pcall(function()
+		writefile(SAVE_FILE, HttpService:JSONEncode(data))
+	end)
+	status.Text = ok and "Saved ✔" or "Save failed"
+end
+
+local function loadSettings()
+	if not canSave then return false end
+	local ok, data = pcall(function()
+		if isfile(SAVE_FILE) then
+			return HttpService:JSONDecode(readfile(SAVE_FILE))
+		end
+	end)
+	if not ok or type(data) ~= "table" then return false end
+
+	pcall(function()
+		if data.main then main.Position = tableToUDim2(data.main) end
+		local saved = data.circles or {}
+		while #circles < math.min(#saved, MAX_CIRCLES) do
+			addCircle()
+		end
+		for i, s in ipairs(saved) do
+			local c = circles[i]
+			if c then
+				c.frame.Position = tableToUDim2(s.pos)
+				c.box.Text = tostring(s.delay or "5")
+			end
+		end
+		setLoop(data.loop == true)
+		setLocked(data.locked == true)
+	end)
+	return true
+end
+
+local saveRow = Instance.new("Frame")
+saveRow.LayoutOrder = 104
+saveRow.BackgroundTransparency = 1
+saveRow.Size = UDim2.new(1, 0, 0, 36)
+saveRow.Parent = body
+
+local saveLayout = Instance.new("UIListLayout")
+saveLayout.FillDirection = Enum.FillDirection.Horizontal
+saveLayout.Padding = UDim.new(0, 8)
+saveLayout.SortOrder = Enum.SortOrder.LayoutOrder
+saveLayout.Parent = saveRow
+
+local function saveBtn(order, txt, color)
+	local b = Instance.new("TextButton")
+	b.LayoutOrder = order
+	b.Size = UDim2.new(0.5, -4, 1, 0)
+	b.BackgroundColor3 = color
+	b.Font = Enum.Font.GothamBold
+	b.Text = txt
+	b.TextColor3 = WHITE
+	b.TextSize = 13
+	b.AutoButtonColor = true
+	b.Parent = saveRow
+	corner(b, 10)
+	return b
+end
+
+local saveButton = saveBtn(1, "💾 Save", ACCENT)
+local deleteSaveButton = saveBtn(2, "🗑 Delete save", OFFBTN)
+
+saveButton.MouseButton1Click:Connect(saveSettings)
+deleteSaveButton.MouseButton1Click:Connect(function()
+	if canSave and type(delfile) == "function" then
+		local ok = pcall(function()
+			if isfile(SAVE_FILE) then delfile(SAVE_FILE) end
+		end)
+		status.Text = ok and "Save deleted" or "Delete failed"
+	else
+		status.Text = "Delete not supported here"
+	end
+end)
+
+-- auto-load saved settings when the script is executed
+if loadSettings() then
+	status.Text = "Loaded saved settings"
+end
+
+-- uptime timer (time since the script was executed)
+local execTime = tick()
+
+local uptimeRow = Instance.new("Frame")
+uptimeRow.LayoutOrder = 105
+uptimeRow.Size = UDim2.new(1, 0, 0, 34)
+uptimeRow.BackgroundColor3 = BG2
+uptimeRow.Parent = body
+corner(uptimeRow, 10)
+
+local uptimeTitle = Instance.new("TextLabel")
+uptimeTitle.BackgroundTransparency = 1
+uptimeTitle.Position = UDim2.new(0, 12, 0, 0)
+uptimeTitle.Size = UDim2.new(0.5, 0, 1, 0)
+uptimeTitle.Font = Enum.Font.GothamMedium
+uptimeTitle.Text = "⏱ Running for"
+uptimeTitle.TextColor3 = TEXT
+uptimeTitle.TextSize = 13
+uptimeTitle.TextXAlignment = Enum.TextXAlignment.Left
+uptimeTitle.Parent = uptimeRow
+
+local uptimeLabel = Instance.new("TextLabel")
+uptimeLabel.BackgroundTransparency = 1
+uptimeLabel.Position = UDim2.new(0.5, 0, 0, 0)
+uptimeLabel.Size = UDim2.new(0.5, -12, 1, 0)
+uptimeLabel.Font = Enum.Font.GothamBold
+uptimeLabel.Text = "00:00:00"
+uptimeLabel.TextColor3 = GREEN
+uptimeLabel.TextSize = 15
+uptimeLabel.TextXAlignment = Enum.TextXAlignment.Right
+uptimeLabel.Parent = uptimeRow
+
+task.spawn(function()
+	while gui.Parent do
+		local s = math.floor(tick() - execTime)
+		uptimeLabel.Text = ("%02d:%02d:%02d"):format(math.floor(s / 3600), math.floor(s / 60) % 60, s % 60)
+		task.wait(1)
+	end
+end)
+
+-- minimize
+local minimized = false
+minBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	body.Visible = not minimized
+	tween(main, {Size = minimized and UDim2.new(0, 260, 0, 38) or UDim2.new(0, 260, 0, FULL_H)})
+	minBtn.Text = minimized and "+" or "–"
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+	running = false
+	token += 1
+	gui:Destroy()
+end)
